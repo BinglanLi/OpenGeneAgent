@@ -1,5 +1,5 @@
 [project]
-name = "geneagent"
+name = "opengeneagent"
 version = "0.1.0"
 description = "Self-verification Language Agent for Gene Set Analysis using Domain Databases"
 readme = "README.md"
