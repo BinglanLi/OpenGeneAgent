@@ -107,7 +107,7 @@ class AgentPhD:
 				}
 				message_verification.append(assistant_msg)
 
-				# Execute ALL tool calls (GPT-4o often makes multiple calls in parallel)
+				# Execute ALL tool calls
 				for tool_call in response.tool_calls:
 					try:
 						function_name = tool_call["name"]

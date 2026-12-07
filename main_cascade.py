@@ -151,7 +151,7 @@ def extract_json_list(content: str) -> list:
     - Numbered lists: 1. item1\n2. item2
     - Text with embedded JSON
     """
-    # Try to parse as-is first (for well-behaved models like GPT-4)
+    # Try to parse as-is first
     try:
         result = json.loads(content)
         if isinstance(result, list):
@@ -334,7 +334,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         print(f"Error initializing LLM: {e}")
         raise
     
-    ## send genes to GPT-4 and generate the original template of process name and analysis
+    ## send genes to LLM and generate the original template of process name and analysis
     try:
         # Track total usage across steps
         total_prompt_tokens = 0
@@ -426,7 +426,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         print("=====Generating Analysis Claims/Analytic Narratives to Be Verified=====")
         if not re.match(pattern, str(updated_topic)):
             updated_topic = re.sub(r'[^a-zA-Z0-9-_]+', "_", str(updated_topic))
-        # send genes and updated summary to GPT-4 for analysis verification.
+        # send genes and updated summary to LLM for analysis verification.
         prompt_analysis = analysis(updated_topic) + analysis_instruction
         analysis_message = [
             {"role":"system", "content":system_verify},
