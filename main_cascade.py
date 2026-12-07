@@ -345,6 +345,9 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         topic_file = output_dir / "Claims_and_Verification_Topic.txt"
         analysis_file = output_dir / "Claims_and_Verification_Analytic_Narratives.txt"
         final_file = output_dir / "Final_Response_GeneAgent.txt"
+        tool_history_file = output_dir / "Tool_Use_History.jsonl"
+        # One record per verified claim, with every tool call made for it
+        claim_records = []
 
         # Obtain the baseline summary
         print(f"=====Generating Baseline Summary for {ID}=====")
@@ -369,7 +372,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             f_summary.write(summary.strip()+"\n")
             f_summary.write("//\n")
         
-        # send genes and process name to GPT-4 for topic verification.
+        # send genes and process name to LLM for topic verification.
         print("=====Generating Topic Claims/Process Names to Be Verified=====")
         process = extract_process_name(summary)
         prompt_topic = topic(genes, process) + topic_instruction
@@ -400,7 +403,8 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         for claim in claims_topic:
             if not re.match(pattern, claim):
                 claim = re.sub(r'[^a-zA-Z0-9,.;?!*()_-]+$', "_", claim)
-            claim_result = agentphd.inference(llm_model, claim)
+            claim_result, tool_calls = agentphd.inference(llm_model, claim)
+            claim_records.append({"stage": "topic", "claim": claim, "verdict": claim_result, "tool_calls": tool_calls})
             verification_topic += f"Original_claim:{claim}"
             verification_topic += f"Verified_claim:{claim_result}"
             with open(topic_file,"a") as f_claim:
@@ -453,7 +457,8 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         for claim in claims_analysis:
             if not re.match(pattern, claim):
                 claim = re.sub(r'[^a-zA-Z0-9,.;?!*()_-]+$', "_", claim)
-            claim_result = agentphd.inference(llm_model, str(claim))
+            claim_result, tool_calls = agentphd.inference(llm_model, str(claim))
+            claim_records.append({"stage": "analysis", "claim": claim, "verdict": claim_result, "tool_calls": tool_calls})
             verification_analysis += f"Original_claim:{claim}"
             verification_analysis += f"Verified_claim:{claim_result}"
             with open(analysis_file, "a") as f_claim:
@@ -485,6 +490,11 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         totals_file = output_dir / "Usage_Totals.txt"
         with open(totals_file, "a") as f_totals:
             f_totals.write(f"{dataset_name}\t{ID}\t{total_prompt_tokens}\t{total_completion_tokens}\t{total_cost:.4f}\n")
+
+        # Write the tool-use history for this ID (one JSON object per line)
+        with open(tool_history_file, "a") as f_tools:
+            record = {"dataset": dataset_name, "ID": str(ID), "llm": llm_model, "claims": claim_records}
+            f_tools.write(json.dumps(record, default=str) + "\n")
 
         print(f"=== Totals for {dataset_name} {ID}: in={total_prompt_tokens}, out={total_completion_tokens}, cost=${total_cost:.4f}")
 

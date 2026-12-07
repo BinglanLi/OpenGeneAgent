@@ -41,6 +41,9 @@ class AgentPhD:
 		"""
 		Verify a claim using tool calling via BaseAgent's LangChain infrastructure.
 
+		Returns (report, tool_calls), where tool_calls is a list of dicts with
+		keys loop, name, args, status ("ok"/"error") and output.
+
 		This method uses LangChain's native tool binding for consistent behavior
 		across all providers (OpenAI, Anthropic, Ollama, etc.).
 		"""
@@ -65,6 +68,9 @@ class AgentPhD:
 			{"role": "system", "content": system},
 			{"role": "user", "content": content}
 		]
+
+		# Record of every tool call made while verifying this claim
+		tool_calls = []
 
 		loop = 0
 		while loop < 20:
@@ -109,21 +115,23 @@ class AgentPhD:
 
 				# Execute ALL tool calls
 				for tool_call in response.tool_calls:
+					function_name = tool_call.get("name")
+					function_params = tool_call.get("args")
 					try:
-						function_name = tool_call["name"]
-						function_params = tool_call["args"]
 						function_to_call = self.name2function[function_name]
-						function_response = function_to_call(**function_params)
-						function_response = f"Function has been called with params {function_params}, and returns {function_response}."
+						function_output = function_to_call(**function_params)
+						tool_calls.append({"loop": loop, "name": function_name, "args": function_params, "status": "ok", "output": str(function_output)})
 
 						# Add tool response
 						message_verification.append({
 							"role": "tool",
 							"tool_call_id": tool_call["id"],
-							"content": function_response
+							"content": f"Function has been called with params {function_params}, and returns {function_output}."
 						})
 
 					except Exception as E:
+						tool_calls.append({"loop": loop, "name": function_name, "args": function_params, "status": "error", "output": str(E)})
+
 						# Add error response
 						message_verification.append({
 							"role": "tool",
@@ -136,9 +144,9 @@ class AgentPhD:
 					if response.content and "Report: " in response.content:
 						report = response.content.split("Report: ")[-1]
 						if re.match(pattern, report):
-							return report
+							return report, tool_calls
 						else:
-							return re.sub(r'[^a-zA-Z0-9_-]+$', "_", report)
+							return re.sub(r'[^a-zA-Z0-9_-]+$', "_", report), tool_calls
 
 					else:
 						# Ask for final report
@@ -153,4 +161,4 @@ class AgentPhD:
 						"content": f"Claim has been verified, but returned error: {E}. Please try it again.",
 					})
 
-		return "Failed."
+		return "Failed.", tool_calls
