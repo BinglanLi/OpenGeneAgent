@@ -1,5 +1,6 @@
 import json
 import requests
+import time
 from ._session import make_session
 
 def get_gene_summary_for_single_gene(gene_name, specie):
@@ -12,6 +13,8 @@ def get_gene_summary_for_single_gene(gene_name, specie):
 		"retmode": "json",
 		"sort": "relevance"
 	}
+	# NCBI allows 3 requests per second without an API key, so wait before each request
+		
 	try:
 		session = make_session()
 		search_response = session.get(base_url_search, params=search_params, timeout=30)
@@ -24,9 +27,13 @@ def get_gene_summary_for_single_gene(gene_name, specie):
 				"retmode": "json",
 				"sort": "relevance"
 			}
+			time.sleep(0.4)  # Wait before the summary request as well
 			summary_response = session.get(base_url_summary, params=summary_params, timeout=30)
-			gene_summaries = summary_response.json().get('result', {})[gene_id[0]]
-			gene_summaries.pop('locationhist')
+			gene_summaries = summary_response.json().get('result', {}).get(gene_id[0])
+			if gene_summaries is None:
+				error_message = f"Error: {summary_response.status_code} {summary_response.text[:200]}"
+				return error_message
+			gene_summaries.pop('locationhist', None)
 			return gene_summaries
 
 		return None
