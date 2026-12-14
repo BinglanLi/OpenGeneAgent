@@ -14,7 +14,7 @@ def get_gene_summary_for_single_gene(gene_name, specie):
 		"sort": "relevance"
 	}
 	# NCBI allows 3 requests per second without an API key, so wait before each request
-		
+	time.sleep(0.4)
 	try:
 		session = make_session()
 		search_response = session.get(base_url_search, params=search_params, timeout=30)
