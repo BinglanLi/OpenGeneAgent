@@ -100,7 +100,7 @@ class AgentPhD:
 
 			# Record costs using BaseAgent's usage metrics
 			cost_info = record_chat_completion_cost(model=llm_model, tag="verification_loop", usage_dict=usage_dict)
-			print(f"$ Cost verification: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
+			# print(f"$ Cost verification: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
 
 			# Check if LLM made tool calls
 			if hasattr(response, "tool_calls") and response.tool_calls:
