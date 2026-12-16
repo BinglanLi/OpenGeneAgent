@@ -20,7 +20,6 @@ from typing import Optional, Tuple
 from dotenv import load_dotenv
 
 from BaseAgent.llm import get_llm, extract_usage_metrics, SourceType, UsageMetrics
-from BaseAgent.config import default_config
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, ToolMessage
 
 load_dotenv()
@@ -125,7 +124,7 @@ class SimpleLLMClient:
             temperature=temperature,
             stop_sequences=None,
             source=None,  # Auto-detect
-            config=default_config,
+            config=None,
         )
         # Fix model name for azure models
         if self.source == "AzureOpenAI":
@@ -135,7 +134,27 @@ class SimpleLLMClient:
         # up to 65536 — use 32768 as a safe default that fits in GPU memory.
         if self.source == "Ollama" and hasattr(self.llm, "num_ctx"):
             self.llm.num_ctx = 32768
-    
+        # BaseAgent always sends max_tokens=8192. The original GeneAgent sends no
+        # limit, so drop it for OpenAI/Azure to match the original request exactly.
+        if self.source in ("OpenAI", "AzureOpenAI"):
+            self.llm.max_tokens = None
+        self._disable_reasoning(temperature)
+
+    def _disable_reasoning(self, temperature: float):
+        """
+        Turn off (or minimize) model reasoning so runs are comparable across models.
+
+        - Ollama: think=False; gpt-oss cannot disable thinking, so use the lowest level.
+        - GPT-5.x: reasoning_effort="none". This is also the only mode in which GPT-5
+          accepts a temperature other than 1, so the requested temperature is restored
+          here (LangChain and BaseAgent drop or override it at construction time).
+        """
+        if self.source == "Ollama":
+            self.llm.reasoning = "low" if self.llm_model.startswith("gpt-oss") else False
+        elif self.source in ("OpenAI", "AzureOpenAI") and self.llm_model.startswith("gpt-5"):
+            self.llm.reasoning_effort = "none"
+            self.llm.temperature = temperature
+
     def chat(
         self, 
         messages: list[dict],
