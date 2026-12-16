@@ -350,7 +350,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
         claim_records = []
 
         # Obtain the baseline summary
-        print(f"=====Generating Baseline Summary for {ID}=====")
+        # print(f"=====Generating Baseline Summary for {ID}=====")
         prompt_baseline = baseline(genes)
         messages = [
             {"role":"system", "content":system},
@@ -364,16 +364,16 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             usage_metrics, llm_model, f"{dataset_name}_baseline_summary",
             total_prompt_tokens, total_completion_tokens, total_cost
         )
-        print(f"$ Cost baseline: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
+        # print(f"$ Cost baseline: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
 
-        print("=====Saving Baseline Summary=====")
+        # print("=====Saving Baseline Summary=====")
         with open(baseline_file,"a") as f_summary:
             f_summary.write(f"[{ID}]\n")
             f_summary.write(summary.strip()+"\n")
             f_summary.write("//\n")
         
         # send genes and process name to LLM for topic verification.
-        print("=====Generating Topic Claims/Process Names to Be Verified=====")
+        # print("=====Generating Topic Claims/Process Names to Be Verified=====")
         process = extract_process_name(summary)
         prompt_topic = topic(genes, process) + topic_instruction
         message_topic = [
@@ -388,9 +388,9 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             usage_metrics, llm_model, f"{dataset_name}_claims_topic",
             total_prompt_tokens, total_completion_tokens, total_cost
         )
-        print(f"$ Cost topic claims: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
+        # print(f"$ Cost topic claims: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
 
-        print("=====Saving Topic Claims/Process Names to Be Verified=====")
+        # print("=====Saving Topic Claims/Process Names to Be Verified=====")
         # claims_topic = json.loads(claims_topic_content)
         claims_topic = extract_json_list(claims_topic_content)
         with open(topic_file,"a") as f_claim:
@@ -398,7 +398,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             f_claim.write(str(claims_topic)+"\n")
             f_claim.write("&&\n")
         
-        print("=====Verifying Topic Claims/Process Names=====")
+        # print("=====Verifying Topic Claims/Process Names=====")
         verification_topic = ""
         for claim in claims_topic:
             if not re.match(pattern, claim):
@@ -412,7 +412,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
                 f_claim.write(str(claim_result)+"\n")
                 f_claim.write("&&\n")
             
-        print("=====Updating Topic Claims/Process Names Based on Verification=====")
+        # print("=====Updating Topic Claims/Process Names Based on Verification=====")
         modification_prompt = modification(verification_topic) + modification_instruction
         messages.append(
             {"role":"user", "content": modification_prompt}
@@ -425,9 +425,9 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             usage_metrics, llm_model, f"{dataset_name}_updated_topic",
             total_prompt_tokens, total_completion_tokens, total_cost
         )
-        print(f"$ Cost updated topic: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})") 
+        # print(f"$ Cost updated topic: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})") 
         
-        print("=====Generating Analysis Claims/Analytic Narratives to Be Verified=====")
+        # print("=====Generating Analysis Claims/Analytic Narratives to Be Verified=====")
         if not re.match(pattern, str(updated_topic)):
             updated_topic = re.sub(r'[^a-zA-Z0-9-_]+', "_", str(updated_topic))
         # send genes and updated summary to LLM for analysis verification.
@@ -443,16 +443,16 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             usage_metrics, llm_model, f"{dataset_name}_claims_analysis",
             total_prompt_tokens, total_completion_tokens, total_cost
         )
-        print(f"$ Cost analysis claims: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
+        # print(f"$ Cost analysis claims: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
         claims_analysis = extract_json_list(claims_analysis_content)
 
-        print("=====Saving Analysis Claims/Analytic Narratives to Be Verified=====")
+        # print("=====Saving Analysis Claims/Analytic Narratives to Be Verified=====")
         with open(analysis_file,"a") as f_claim:
             f_claim.write(f"[{ID}]\n")
             f_claim.write(str(claims_analysis)+"\n")
             f_claim.write("&&\n")
         
-        print("=====Verifying Analysis Claims/Analytic Narratives=====")
+        # print("=====Verifying Analysis Claims/Analytic Narratives=====")
         verification_analysis = ""
         for claim in claims_analysis:
             if not re.match(pattern, claim):
@@ -467,7 +467,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
                 f_claim.write("&&\n")
             
         ## send verificaton report to LLMs and modify the gene analysis
-        print("=====Updating Analysis Claims/Analytic Narratives Based on Verification=====")
+        # print("=====Updating Analysis Claims/Analytic Narratives Based on Verification=====")
         summarization_prompt = summarization(verification_analysis) + summarization_instruction
         messages.append(
             {"role":"user", "content":summarization_prompt }
@@ -479,7 +479,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             usage_metrics, llm_model, f"{dataset_name}_final_update",
             total_prompt_tokens, total_completion_tokens, total_cost
         )
-        print(f"$ Cost final update: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
+        # print(f"$ Cost final update: ${cost_info['total_cost']:.4f} (in={cost_info['prompt_tokens']}, out={cost_info['completion_tokens']})")
 
         with open(final_file,"a") as f_final:
             f_final.write(f"[{ID}]\n")
@@ -496,7 +496,7 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             record = {"dataset": dataset_name, "ID": str(ID), "llm": llm_model, "claims": claim_records}
             f_tools.write(json.dumps(record, default=str) + "\n")
 
-        print(f"=== Totals for {dataset_name} {ID}: in={total_prompt_tokens}, out={total_completion_tokens}, cost=${total_cost:.4f}")
+        # print(f"=== Totals for {dataset_name} {ID}: in={total_prompt_tokens}, out={total_completion_tokens}, cost=${total_cost:.4f}")
 
         with open(analysis_file,"a") as f_claim:
             f_claim.write("////\n")
