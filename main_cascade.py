@@ -356,8 +356,8 @@ def GeneAgent(ID, genes, llm_model, dataset_name, output_dir: Path, resume: bool
             {"role":"system", "content":system},
             {"role":"user", "content":prompt_baseline}
         ]
-        
         summary, usage_metrics = llm_client.chat(messages)
+        messages.append({"role":"assistant", "content":summary})
         
         # Track usage from BaseAgent's usage_metrics
         total_prompt_tokens, total_completion_tokens, total_cost, cost_info = _track_usage_and_cost(
