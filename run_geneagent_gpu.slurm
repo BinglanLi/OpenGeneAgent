@@ -18,8 +18,8 @@ module load cuda12.6
 # GPU-based LLMs (Ollama models)
 LLMS=(
     "gpt-oss:20b"
-    "gemma4:26b"
-    "mixtral:8x22b"
+    "gemma4:26b-a4b-it-q4_K_M"
+    "mixtral:8x22b-instruct-v0.1-q4_K_M"
 )
 JUDGE_LLM="azure-claude-haiku-4-5"
 LLMS_LEN=${#LLMS[@]}
