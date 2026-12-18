@@ -63,7 +63,6 @@ echo -e "\n=== Step 1: Running GeneAgent ==="
 python run_geneagent.py \
     --input "$INPUT_FILE" \
     --llm "$LLM" \
-    --skip-columns full_set reduced_set \
     || exit 1
 # Stop Ollama server
 echo -e "\n=== Stopping Ollama Server ==="
