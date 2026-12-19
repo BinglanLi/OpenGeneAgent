@@ -350,7 +350,13 @@ Key options (`python main_cascade.py --help` for the full list):
 - `--resume`: skip gene sets already processed
 - `--cleanup-memory`: unload the Ollama model after each gene set to avoid OOM
 
-Results (`Baseline_LLM_Responses.txt`, `Claims_and_Verification_Topic.txt`, `Claims_and_Verification_Analytic_Narratives.txt`, `Final_Response_GeneAgent.txt`, `Usage_Totals.txt`, `Error_Report.txt`) are written to the output directory.
+`Tool_Use_History.jsonl` traces the verification agent's tool use. It has one JSON object per gene set:
+```json
+{"dataset": "...", "ID": "...", "llm": "...",
+ "claims": [{"stage": "topic|analysis", "claim": "...", "verdict": "...",
+             "tool_calls": [{"loop": 1, "name": "get_enrichment_for_gene_set", "args": {...},
+                             "status": "ok|error", "output": "full tool response or error message"}]}]}
+```
 
 ## Running the full noise benchmark
 `run_geneagent.py` sweeps every gene-set column (`full_set`, `reduced_set`, `noise_20`, `noise_40`, `noise_60`, `noise_80`) in an AlzKB-style benchmark CSV, invoking `main_cascade.py` for each:
