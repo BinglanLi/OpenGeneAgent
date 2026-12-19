@@ -65,6 +65,7 @@ ollama_start() {
 }
 
 ollama_stop() {
+    trap - EXIT   # stopped explicitly; don't stop again on exit
     "$OLLAMA_MANAGER" stop
 }
 
