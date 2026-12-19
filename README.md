@@ -122,7 +122,7 @@ Before running OpenGeneAgent, configure your LLM provider credentials, either vi
 - `AZURE_FOUNDRY_API_KEY`
 
 **For Ollama (open-weight models):**
-- Ollama must be running and reachable (default `http://localhost:11434/v1`, configurable via `OLLAMA_BASE_URL`)
+- Ollama must be running and reachable at `OLLAMA_HOST`. The base port lives in `ollama.env` at the repo root (currently `127.0.0.1:21435`); don't set `OLLAMA_HOST` in `~/.bashrc` or `.env`. The GPU Slurm scripts source `ollama_job_setup.sh`, which gives each array task its own free port (base port or higher), PID file and server log under `logs/ollama_<jobid>_<taskid>/`, and exports `OLLAMA_HOST` so the server and the Python client always agree. For interactive use, run `set -a; source ollama.env; set +a` before `~/ollama/ollama-manager.sh start`.
 - Use model names as pulled in Ollama (e.g. `gpt-oss:20b`, `gemma4:26b`, `mixtral:8x22b`)
 - See [Set up Ollama on HPC](#set-up-ollama-on-hpc) below for cluster setup
 
@@ -188,80 +188,99 @@ The code (`llm_utils.py`) automatically detects the provider based on the model 
    export OLLAMA_MODELS="$INSTALL_DIR/models"
    export PATH="$INSTALL_DIR/bin:$PATH"
 
-   PID_FILE="$INSTALL_DIR/ollama.pid"
-   LOG_FILE="$INSTALL_DIR/server.log"
-   OLLAMA_HOST="${OLLAMA_HOST:-127.0.0.1:11434}"
+   # Callers (e.g. Slurm jobs) can set per-task PID/log files so that several
+   # servers on the same node or across nodes do not overwrite each other.
+   PID_FILE="${OLLAMA_PID_FILE:-$INSTALL_DIR/ollama.pid}"
+   LOG_FILE="${OLLAMA_LOG_FILE:-$INSTALL_DIR/server.log}"
+   export OLLAMA_HOST="${OLLAMA_HOST:-127.0.0.1:11434}"
+   START_TIMEOUT="${OLLAMA_START_TIMEOUT:-60}"   # seconds to wait for the API
    # ---------------------
 
    # Helper: Check if a PID is actually an ollama process
    is_ollama_running() {
-      local pid="$1"
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-         # Verify it's actually an ollama process, not a recycled PID
-         if ps -p "$pid" -o comm= 2>/dev/null | grep -q "ollama"; then
+       local pid="$1"
+       if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+           # Verify it's actually an ollama process, not a recycled PID
+           if ps -p "$pid" -o comm= 2>/dev/null | grep -q "ollama"; then
                return 0
-         fi
-      fi
-      return 1
+           fi
+       fi
+       return 1
+   }
+
+   api_responding() {
+       curl -s --max-time 2 "http://${OLLAMA_HOST}/api/tags" >/dev/null 2>&1
    }
 
    case "$1" in
       start)
          if [ -f "$PID_FILE" ]; then
-            OLD_PID=$(cat "$PID_FILE")
-            if is_ollama_running "$OLD_PID"; then
-               echo "Ollama is already running (PID: $OLD_PID)."
-               exit 0
-            else
-               echo "Removing stale PID file..."
-               rm -f "$PID_FILE"
-            fi
+             OLD_PID=$(cat "$PID_FILE")
+             if is_ollama_running "$OLD_PID"; then
+                 echo "Ollama is already running (PID: $OLD_PID)."
+                 exit 0
+             else
+                 echo "Removing stale PID file..."
+                 rm -f "$PID_FILE"
+             fi
          fi
 
-         echo "Starting Ollama..."
+         mkdir -p "$(dirname "$PID_FILE")" "$(dirname "$LOG_FILE")"
+         echo "Starting Ollama on ${OLLAMA_HOST}..."
          nohup ollama serve > "$LOG_FILE" 2>&1 &
          NEW_PID=$!
          echo $NEW_PID > "$PID_FILE"
 
-         # Wait briefly and verify it actually started
-         sleep 2
-         if is_ollama_running "$NEW_PID"; then
-            echo "Ollama started! (PID: $NEW_PID)"
-            echo "Logs are being written to: $LOG_FILE"
-         else
-            echo "ERROR: Ollama failed to start. Check logs: $LOG_FILE"
-            rm -f "$PID_FILE"
-            exit 1
-         fi
+         # Wait until OUR process has bound the port (its own log says
+         # "Listening on") and the API answers. Polling the API alone is not
+         # enough: if the port is taken, another server would answer it.
+         for ((i = 0; i < START_TIMEOUT; i++)); do
+             if ! is_ollama_running "$NEW_PID"; then
+                 echo "ERROR: Ollama exited during startup. Check logs: $LOG_FILE"
+                 tail -n 5 "$LOG_FILE" 2>/dev/null
+                 rm -f "$PID_FILE"
+                 exit 1
+             fi
+             if grep -q "Listening on" "$LOG_FILE" 2>/dev/null && api_responding; then
+                 echo "Ollama started! (PID: $NEW_PID, host: $OLLAMA_HOST)"
+                 echo "Logs are being written to: $LOG_FILE"
+                 exit 0
+             fi
+             sleep 1
+         done
+         echo "ERROR: Ollama API not responding at ${OLLAMA_HOST} after ${START_TIMEOUT}s. Check logs: $LOG_FILE"
+         kill "$NEW_PID" 2>/dev/null
+         rm -f "$PID_FILE"
+         exit 1
          ;;
       stop)
          if [ -f "$PID_FILE" ]; then
-            PID=$(cat "$PID_FILE")
-            if is_ollama_running "$PID"; then
-               echo "Stopping Ollama (PID: $PID)..."
-               kill "$PID"
-               # Wait for graceful shutdown (up to 10 seconds)
-               for i in {1..10}; do
+             PID=$(cat "$PID_FILE")
+             if is_ollama_running "$PID"; then
+                 echo "Stopping Ollama (PID: $PID)..."
+                 kill "$PID"
+                 # Wait for graceful shutdown (up to 10 seconds)
+                 for i in {1..10}; do
                      if ! kill -0 "$PID" 2>/dev/null; then
-                        break
+                         break
                      fi
                      sleep 1
-               done
-               # Force kill if still running
-               if kill -0 "$PID" 2>/dev/null; then
+                 done
+                 # Force kill if still running
+                 if kill -0 "$PID" 2>/dev/null; then
                      echo "Force killing..."
                      kill -9 "$PID" 2>/dev/null
-               fi
-               rm -f "$PID_FILE"
-               echo "Ollama stopped."
-            else
-               echo "PID file exists but process is not running. Cleaning up..."
-               rm -f "$PID_FILE"
-            fi
+                 fi
+                 rm -f "$PID_FILE"
+                 echo "Ollama stopped."
+             else
+                 echo "PID file exists but process is not running. Cleaning up..."
+                 rm -f "$PID_FILE"
+             fi
          else
-            echo "Ollama is not running (no PID file)."
-            # Fallback cleanup
-            pkill -u "$USER" -x ollama 2>/dev/null && echo "Cleaned up stray ollama processes."
+             # No blanket pkill here: it would also kill servers owned by other
+             # jobs/tasks of the same user on this node.
+             echo "Ollama is not running (no PID file at $PID_FILE)."
          fi
          ;;
       restart)
@@ -271,21 +290,20 @@ The code (`llm_utils.py`) automatically detects the provider based on the model 
          ;;
       status)
          if [ -f "$PID_FILE" ]; then
-            PID=$(cat "$PID_FILE")
-            if is_ollama_running "$PID"; then
-               echo "✅ Ollama is RUNNING (PID: $PID)"
-               # Optionally check if the server is responding
-               if curl -s --max-time 2 "http://${OLLAMA_HOST}/api/tags" >/dev/null 2>&1; then
+             PID=$(cat "$PID_FILE")
+             if is_ollama_running "$PID"; then
+                 echo "✅ Ollama is RUNNING (PID: $PID)"
+                 if api_responding; then
                      echo "   API is responding at http://${OLLAMA_HOST}"
-               else
-                     echo "   ⚠️  Process running but API not responding yet"
-               fi
-            else
-               echo "🔴 Ollama is STOPPED (stale PID file found)"
-               rm -f "$PID_FILE"
-            fi
+                 else
+                     echo "   ⚠️  Process running but API not responding at http://${OLLAMA_HOST}"
+                 fi
+             else
+                 echo "🔴 Ollama is STOPPED (stale PID file found)"
+                 rm -f "$PID_FILE"
+             fi
          else
-            echo "🔴 Ollama is STOPPED"
+             echo "🔴 Ollama is STOPPED"
          fi
          ;;
       *)

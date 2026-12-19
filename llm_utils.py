@@ -11,11 +11,9 @@ Key improvements:
 - Full support for all providers through BaseAgent
 """
 
-import os
 import json
 import re
 import uuid
-import requests
 from typing import Optional, Tuple
 from dotenv import load_dotenv
 
@@ -296,29 +294,24 @@ class SimpleLLMClient:
         if self.source != "Ollama":
             return True  # Not Ollama, nothing to do
 
+        # Use the same ollama client that ChatOllama uses, so the host/port is
+        # resolved identically (from OLLAMA_HOST, default 127.0.0.1:11434).
+        # Set the port in ollama.env, not here.
+        import httpx
+        import ollama
+
+        client = ollama.Client(timeout=10)
+        ollama_url = str(client._client.base_url)
+        model_name = self.llm_model
         try:
-            # Get Ollama base URL from environment or use default
-            ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-            # Strip /v1 suffix if present (needed for native Ollama API)
-            ollama_url = ollama_url.rstrip("/").replace("/v1", "")
-
-            # Use the full model name as stored, which is what Ollama expects
-            model_name = self.llm_model
-            response = requests.post(
-                f"{ollama_url}/api/generate",
-                json={"model": model_name, "prompt": "", "keep_alive": 0},
-                timeout=10
-            )
-
-            # Check if the model was unloaded successfully
-            if response.status_code == 200:
-                print(f"✓ Unloaded Ollama model '{model_name}' from memory")
-                return True
-            else:
-                print(f"⚠ Failed to unload model (status {response.status_code})")
-                return False
-        except requests.exceptions.ConnectionError:
+            client.generate(model=model_name, prompt="", keep_alive=0)
+            print(f"✓ Unloaded Ollama model '{model_name}' from memory")
+            return True
+        except (httpx.ConnectError, ConnectionError):
             print(f"⚠ Could not connect to Ollama service at {ollama_url}")
+            return False
+        except ollama.ResponseError as e:
+            print(f"⚠ Failed to unload model (status {e.status_code}): {e.error}")
             return False
         except Exception as e:
             print(f"⚠ Error unloading model: {e}")

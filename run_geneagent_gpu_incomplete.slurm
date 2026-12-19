@@ -42,15 +42,12 @@ echo "GPU: $CUDA_VISIBLE_DEVICES"
 echo "Start: $(date)"
 echo "=========================================="
 
-# Configure Ollama for stability
-export OLLAMA_KEEP_ALIVE=-1
-export OLLAMA_MAX_LOADED_MODELS=1
-export OLLAMA_NUM_PARALLEL=1
-export OLLAMA_MAX_QUEUE=512
+# Configure Ollama from ollama.env with a per-task port, PID file and log.
+# The server is stopped automatically when this script exits.
+source "$BASE_DIR/ollama_job_setup.sh" || exit 1
 
 echo -e "\n=== Starting Ollama Server ==="
-~/ollama/ollama-manager.sh start
-echo "$OLLAMA_HOST"
+ollama_start || exit 1
 
 echo -e "\n=== Running GeneAgent ==="
 SKIP_ARGS=()
@@ -65,7 +62,7 @@ python run_geneagent.py \
     || exit 1
 
 echo -e "\n=== Stopping Ollama Server ==="
-~/ollama/ollama-manager.sh stop
+ollama_stop
 
 echo -e "\n=== Step 2: Evaluating Predictions ==="
 python evaluate_pathway_predictions.py \

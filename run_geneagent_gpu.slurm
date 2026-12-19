@@ -2,13 +2,14 @@
 #SBATCH --job-name=geneagent_gpu
 #SBATCH --output=logs/geneagent_gpu_%A_%a.out
 #SBATCH --error=logs/geneagent_gpu_%A_%a.err
-#SBATCH --array=0-71          # GPU models (3) * parts (24) = 72 tasks
+##SBATCH --array=0-71          # GPU models (3) * parts (24) = 72 tasks
+#SBATCH --array=1          # GPU models (3) * parts (24) = 72 tasks
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=60G
 #SBATCH --time=48:00:00
 #SBATCH --partition=gpu       # GPU partition
-#SBATCH --gres=gpu:h100:2          # Request 2 A100 or H100 GPU
+#SBATCH --gres=gpu:2          # Request 2 A100 or H100 GPU
 
 
 echo "Load modules..."
@@ -48,15 +49,12 @@ echo "GPU: $CUDA_VISIBLE_DEVICES"
 echo "Start: $(date)"
 echo "=========================================="
 
-# Configure Ollama for stability
-export OLLAMA_KEEP_ALIVE=-1              # Keep models loaded in memory
-export OLLAMA_MAX_LOADED_MODELS=1        # Load only one model at a time
-export OLLAMA_NUM_PARALLEL=1             # Limit parallel requests
-export OLLAMA_MAX_QUEUE=512              # Increase request queue size
+# Configure Ollama from ollama.env with a per-task port, PID file and log.
+# The server is stopped automatically when this script exits.
+source "$BASE_DIR/ollama_job_setup.sh" || exit 1
 
-# Start Ollama server if needed
 echo -e "\n=== Starting Ollama Server ==="
-~/ollama/ollama-manager.sh start
+ollama_start || exit 1
 
 # Step 1: Run GeneAgent
 echo -e "\n=== Step 1: Running GeneAgent ==="
@@ -64,19 +62,18 @@ python run_geneagent.py \
     --input "$INPUT_FILE" \
     --llm "$LLM" \
     || exit 1
-# Stop Ollama server
 echo -e "\n=== Stopping Ollama Server ==="
-~/ollama/ollama-manager.sh stop
+ollama_stop
 
 
-# Step 2: Evaluate predictions
-# Save this step for check_completion.py
-echo -e "\n=== Step 2: Evaluating Predictions ==="
-echo -e "\n--- Process Names ---"
-python evaluate_pathway_predictions.py \
-    --input "$INPUT_FILE" \
-    --llm "$LLM" \
-    || exit 1
+# # Step 2: Evaluate predictions
+# # Save this step for check_completion.py
+# echo -e "\n=== Step 2: Evaluating Predictions ==="
+# echo -e "\n--- Process Names ---"
+# python evaluate_pathway_predictions.py \
+#     --input "$INPUT_FILE" \
+#     --llm "$LLM" \
+#     || exit 1
 
 echo -e "\n=========================================="
 echo "COMPLETED: $LLM"
