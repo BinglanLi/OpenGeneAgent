@@ -3,14 +3,14 @@
 #SBATCH --output=logs/geneagent_gpu_%A_%a.out
 #SBATCH --error=logs/geneagent_gpu_%A_%a.err
 ##SBATCH --array=0-71          # GPU models (3) * parts (24) = 72 tasks
-#SBATCH --array=1          # GPU models (3) * parts (24) = 72 tasks
+#SBATCH --array=0-2          # Test
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=60G
 #SBATCH --time=48:00:00
 #SBATCH --partition=gpu       # GPU partition
-#SBATCH --gres=gpu:2          # Request 2 A100 or H100 GPU
-
+#SBATCH --gres=gpu:2          # Request 2 GPU
+#SBATCH --exclude=esplhpc-cp[018,075-082] # Request only A100, H100, or H200
 
 echo "Load modules..."
 module load gcc
@@ -62,6 +62,8 @@ python run_geneagent.py \
     --input "$INPUT_FILE" \
     --llm "$LLM" \
     || exit 1
+
+# Stop Ollama server
 echo -e "\n=== Stopping Ollama Server ==="
 ollama_stop
 
