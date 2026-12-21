@@ -3,7 +3,7 @@
 #SBATCH --output=logs/geneagent_gpu_%A_%a.out
 #SBATCH --error=logs/geneagent_gpu_%A_%a.err
 ##SBATCH --array=0-71          # GPU models (3) * parts (24) = 72 tasks
-#SBATCH --array=0-2          # Test
+#SBATCH --array=3-71          # Test
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=60G
@@ -68,14 +68,14 @@ echo -e "\n=== Stopping Ollama Server ==="
 ollama_stop
 
 
-# # Step 2: Evaluate predictions
-# # Save this step for check_completion.py
-# echo -e "\n=== Step 2: Evaluating Predictions ==="
-# echo -e "\n--- Process Names ---"
-# python evaluate_pathway_predictions.py \
-#     --input "$INPUT_FILE" \
-#     --llm "$LLM" \
-#     || exit 1
+# Step 2: Evaluate predictions
+# Save this step for check_completion.py
+echo -e "\n=== Step 2: Evaluating Predictions ==="
+echo -e "\n--- Process Names ---"
+python evaluate_pathway_predictions.py \
+    --input "$INPUT_FILE" \
+    --llm "$LLM" \
+    || exit 1
 
 echo -e "\n=========================================="
 echo "COMPLETED: $LLM"
