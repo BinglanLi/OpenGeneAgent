@@ -6,7 +6,7 @@ def get_pathway_for_gene_set(gene_set):
     gene_set = gene_set.replace(" ","")
     gene_list = gene_set.split(",")
 
-    ENRICHR_URL_ADD = 'http://maayanlab.cloud/Enrichr/addList'
+    ENRICHR_URL_ADD = 'https://maayanlab.cloud/Enrichr/addList'
     payload = {
         'list': (None, '\n'.join(gene_list)),
         'description': (None, 'My gene set')
@@ -28,7 +28,7 @@ def get_pathway_for_gene_set(gene_set):
     # Full source lookup
     # for backgroundType in ["KEGG_2021_Human", "Reactome_2022", "BioPlanet_2019", "MSigDB_Hallmark_2020"]:
         try:
-            ENRICHR_URL_RESULTS = f'http://maayanlab.cloud/Enrichr/enrich?userListId={list_id}&backgroundType={backgroundType}'
+            ENRICHR_URL_RESULTS = f'https://maayanlab.cloud/Enrichr/enrich?userListId={list_id}&backgroundType={backgroundType}'
             try:
                 response_results = session.get(ENRICHR_URL_RESULTS, timeout=30)
             except requests.exceptions.RequestException as e:
