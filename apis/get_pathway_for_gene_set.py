@@ -23,8 +23,8 @@ def get_pathway_for_gene_set(gene_set):
     data = json.loads(response_add.text)
     list_id = data['userListId']
     dic = {}
-    # Mask Reactome for benchmarking
-    for backgroundType in ["KEGG_2021_Human", "BioPlanet_2019", "MSigDB_Hallmark_2020"]:
+    # Mask Reactome and BioPlanet (built partly from Reactome) for benchmarking
+    for backgroundType in ["KEGG_2021_Human", "MSigDB_Hallmark_2020"]:
     # Full source lookup
     # for backgroundType in ["KEGG_2021_Human", "Reactome_2022", "BioPlanet_2019", "MSigDB_Hallmark_2020"]:
         try:
