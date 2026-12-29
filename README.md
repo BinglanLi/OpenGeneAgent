@@ -126,6 +126,9 @@ Before running OpenGeneAgent, configure your LLM provider credentials, either vi
 - Use model names as pulled in Ollama (e.g. `gpt-oss:20b`, `gemma4:26b`, `mixtral:8x22b`)
 - See [Set up Ollama on HPC](#set-up-ollama-on-hpc) below for cluster setup
 
+**g:Profiler proxy:**
+- Institutes can region-blocks g:Profiler (`biit.cs.ut.ee`), which `apis/get_enrichment_for_gene_set.py` calls. Set `GPROFILER_PROXY="http://<IP>:<port>"` in `.env` to route only that call through the lab's Squid proxy. Use `http://` even though the port is 443. Don't set `https_proxy`/`HTTPS_PROXY` to it, because the proxy rejects all other hosts, including the LLM APIs. If it's unset, g:Profiler is called directly.
+
 The code (`llm_utils.py`) automatically detects the provider based on the model name:
 - Models starting with `gpt-` or `o1-` → OpenAI API
 - Models starting with `azure-` → Azure OpenAI or Azure AI Foundry
