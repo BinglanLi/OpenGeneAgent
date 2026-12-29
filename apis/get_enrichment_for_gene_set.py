@@ -1,4 +1,5 @@
 import json
+import os
 import requests
 from ._session import make_session
 
@@ -9,6 +10,9 @@ def get_enrichment_for_gene_set(gene_set):
 
     url = "https://biit.cs.ut.ee/gprofiler/api/gost/profile/"
     headers = {'Content-Type': 'application/json'}
+    # Optional proxy for g:Profiler only (some institutes region-blocks biit.cs.ut.ee)
+    proxy = os.environ.get("GPROFILER_PROXY")
+    proxies = {"https": proxy} if proxy else None
     # Mask Reactome for bencharmarking
     payload = {
         "organism": "hsapiens",
@@ -32,7 +36,8 @@ def get_enrichment_for_gene_set(gene_set):
 
     try:
         session = make_session()
-        response = session.post(url, headers=headers, data=json.dumps(payload), timeout=30)
+        response = session.post(url, headers=headers, data=json.dumps(payload),
+                                timeout=30, proxies=proxies)
         if response.status_code == 200:
             return json.dumps(response.json()["result"][:5])
         return f"Error: {response.status_code}"
